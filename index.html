@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор Гуся 🪿</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 600px;
+            height: 100vh;
+            max-height: 800px;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            transition: background-image 0.3s ease;
+        }
+
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.6); /* Полупрозрачный фон для читаемости */
+        }
+
+        .active {
+            display: flex;
+        }
+
+        .stats-box, .msg-box {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #444;
+            white-space: pre-line;
+        }
+
+        .msg-box {
+            color: #f1c40f;
+            font-weight: bold;
+            min-height: 50px;
+            display: none;
+        }
+
+        .controls {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            background: linear-gradient(180deg, #3a3a3a 0%, #2a2a2a 100%);
+            color: white;
+            border: 1px solid #555;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: linear-gradient(180deg, #4a4a4a 0%, #3a3a3a 100%);
+            border-color: #777;
+        }
+
+        h2 {
+            text-align: center;
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="msg-box" class="msg-box"></div>
+
+    <div id="screen-main" class="screen active">
+        <h2>🏠 Главное меню</h2>
+        <div class="controls">
+            <button id="btn-go-goose" style="display:none;" onclick="showScreen('goose')">Перейти к гусю 🪿</button>
+            <button id="btn-create" onclick="createGoose()">Создать гуся</button>
+            <button onclick="deleteGoose()">Удалить гуся</button>
+            <button onclick="resetAll()">Сброс</button>
+            <button onclick="showScreen('settings')">Настройки</button>
+        </div>
+    </div>
+
+    <div id="screen-goose" class="screen">
+        <div class="stats-box" id="goose-stats">Загрузка статов...</div>
+        <div class="controls" id="goose-controls">
+            </div>
+    </div>
+
+    <div id="screen-shop" class="screen">
+        <h2>🛒 Магазин</h2>
+        <div class="controls" id="shop-controls">
+            <button onclick="sellFeathers()">💰 Продать перья</button>
+            <button onclick="buyBed('Хорошая', 50)">🛏 Хорошая лежанка (50 перьев)</button>
+            <button onclick="buyBed('Премиум', 150)">🛏 Премиум лежанка (150 перьев)</button>
+            <button onclick="buyFriend()">🦆 Купить Гусиху (300 перьев)</button>
+            <button onclick="buyYogurt()">🥛 Йогурт (20 перьев)</button>
+            <button onclick="showScreen('goose')">🔴 Назад</button>
+        </div>
+    </div>
+
+    <div id="screen-settings" class="screen">
+        <h2>⚙️ Настройки</h2>
+        <div class="controls">
+            <button onclick="changeName()">Изменить имя гуся</button>
+            <button onclick="showScreen('main')">🔴 Назад</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Инициализация базы данных из localStorage
+    let db = JSON.parse(localStorage.getItem('goose_db')) || { has_goose: false };
+
+    function saveDB() {
+        localStorage.setItem('goose_db', JSON.stringify(db));
+        updateUI();
+    }
+
+    function showMsg(text) {
+        const msgBox = document.getElementById('msg-box');
+        msgBox.textContent = text;
+        msgBox.style.display = 'block';
+        setTimeout(() => { msgBox.style.display = 'none'; }, 4000);
+    }
+
+    function setBackground(imgUrl) {
+        document.getElementById('game-container').style.backgroundImage = `url('${imgUrl}')`;
+    }
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+        document.getElementById(`screen-${screenId}`).classList.add('active');
+
+        // Меняем фон в зависимости от экрана
+        if (screenId === 'main') setBackground('3.jpg');
+        else if (screenId === 'settings') setBackground('4.jpg');
+        else if (screenId === 'goose') setBackground('2.jpg');
+        else if (screenId === 'shop') setBackground('2.jpg');
+
+        updateUI();
+    }
+
+    function updateUI() {
+        // Обновление Главного меню
+        if (db.has_goose) {
+            document.getElementById('btn-go-goose').style.display = 'block';
+            document.getElementById('btn-create').style.display = 'none';
+        } else {
+            document.getElementById('btn-go-goose').style.display = 'none';
+            document.getElementById('btn-create').style.display = 'block';
+        }
+
+        // Обновление статов Гуся
+        if (db.has_goose && document.getElementById('screen-goose').classList.contains('active')) {
+            let req_xp = (db.level + 1) * 10;
+            let food_state = "Нормальное состояние";
+            if (db.food > 130) food_state = "Предсмертное состояние (ожирение)";
+            else if (db.food > 100) food_state = "Жирный";
+            else if (db.food <= 20) food_state = "Предсмертное состояние (голод)";
+            else if (db.food <= 50) food_state = "Худой";
+
+            let text = `🪿 Гусь: ${db.name}\n`;
+            if (db.is_sleeping) text += "💤 Состояние: Спит...\n";
+            text += `Уровень: ${db.level}\n`;
+            text += `Еда: ${Math.floor(db.food)}% (${food_state})\n`;
+            text += `Стресс: ${Math.floor(db.stress)}%\n`;
+            text += `Бессонница: ${Math.floor(db.insomnia)}%\n`;
+            text += `Лежанка: ${db.bed}\n`;
+            if (db.friend) text += "Подруга: Есть (Гусиха) ❤️\n";
+            text += `Перья: ${db.feathers}/300\n`;
+            text += `Опыт: ${Math.floor(db.xp)}/${req_xp} XP\n`;
+            text += `В инвентаре перьев: ${db.inventory_feathers} шт.`;
+
+            document.getElementById('goose-stats').textContent = text;
+
+            // Кнопки действий
+            const controls = document.getElementById('goose-controls');
+            controls.innerHTML = ''; // Очищаем
+            if (db.is_sleeping) {
+                controls.innerHTML += `<button onclick="wakeUp()">☀️ Разбудить</button>`;
+            } else {
+                controls.innerHTML += `<button onclick="feed()">Покормить гуся</button>`;
+                controls.innerHTML += `<button onclick="walk()">Отпустить погулять</button>`;
+                controls.innerHTML += `<button onclick="pet()">Погладить</button>`;
+                controls.innerHTML += `<button onclick="sleep()">💤 Уложить спать</button>`;
+                controls.innerHTML += `<button onclick="takeFeathers()">Взять перья</button>`;
+                controls.innerHTML += `<button onclick="showScreen('shop')">🛒 Магазин</button>`;
+            }
+            controls.innerHTML += `<button onclick="showScreen('main')">🔴 Назад</button>`;
+        }
+    }
+
+    // --- ИГРОВЫЕ ДЕЙСТВИЯ ---
+
+    function createGoose() {
+        if (!db.has_goose) {
+            let now = Date.now() / 1000;
+            db = {
+                has_goose: true, name: "Гусяш", level: 0, xp: 0, food: 100, 
+                stress: 0, insomnia: 0, bed: "Обычная", friend: false, 
+                feathers: 0, inventory_feathers: 0, is_sleeping: false, 
+                last_food_time: now, last_feather_time: now, last_stress_time: now
+            };
+            saveDB();
+            showScreen('goose');
+            showMsg("Гусь успешно создан!");
+        }
+    }
+
+    function deleteGoose() {
+        if (db.has_goose && confirm("Точно удалить гуся?")) {
+            db.has_goose = false;
+            saveDB();
+            showMsg("Гусь удален 😢");
+            showScreen('main');
+        }
+    }
+
+    function resetAll() {
+        if(confirm("Сбросить все данные?")) {
+            db = { has_goose: false };
+            saveDB();
+            showMsg("Данные сброшены.");
+            showScreen('main');
+        }
+    }
+
+    function changeName() {
+        if(!db.has_goose) {
+            showMsg("Сначала создай гуся!");
+            return;
+        }
+        let newName = prompt("Введи новое имя для гуся:");
+        if (newName) {
+            db.name = newName;
+            saveDB();
+            showMsg(`Имя изменено на ${newName}!`);
+        }
+    }
+
+    function feed() {
+        db.food += 10;
+        if (db.food >= 150) {
+            db.has_goose = false;
+            saveDB();
+            showMsg("💀 Твой гусь умер от ожирения.");
+            showScreen('main');
+        } else {
+            saveDB();
+            showMsg(`Ты покормил гуся! Еда: ${Math.floor(db.food)}%`);
+        }
+    }
+
+    function walk() {
+        db.stress = Math.max(0, db.stress - 20);
+        saveDB();
+        setBackground('1.jpg'); // Временный фон прогулки
+        showMsg("Гусь нагулялся на лугу! Стресс упал.");
+        setTimeout(() => setBackground('2.jpg'), 3000); // Возврат фона меню через 3 сек
+    }
+
+    function pet() {
+        db.stress = Math.max(0, db.stress - 10);
+        saveDB();
+        showMsg("Ты погладил гуся, стресс упал!");
+    }
+
+    function sleep() {
+        db.insomnia = 0;
+        db.is_sleeping = true;
+        db.food -= 4;
+        if (db.food <= 0) {
+            db.has_goose = false;
+            saveDB();
+            showMsg("💀 Гусь умер от голода во сне.");
+            showScreen('main');
+        } else {
+            saveDB();
+            showMsg("Гусь уснул 💤. (Стресс и бессонница не растут).");
+        }
+    }
+
+    function wakeUp() {
+        db.is_sleeping = false;
+        saveDB();
+        showMsg("☀️ Ты разбудил гуся!");
+    }
+
+    function takeFeathers() {
+        if (db.feathers > 0) {
+            let collected = db.feathers;
+            db.inventory_feathers += collected;
+            db.feathers = 0;
+            saveDB();
+            showMsg(`Ты собрал ${collected} перьев! Всего: ${db.inventory_feathers} шт.`);
+        } else {
+            showMsg("Перьев пока нет.");
+        }
+    }
+
+    // --- МАГАЗИН ---
+
+    function sellFeathers() {
+        if (db.inventory_feathers >= 10) {
+            let batches = Math.floor(db.inventory_feathers / 10);
+            db.inventory_feathers -= batches * 10;
+            db.xp += (batches * 5);
+            
+            // Проверка уровня
+            while (db.xp >= (db.level + 1) * 10) {
+                db.xp -= (db.level + 1) * 10;
+                db.level += 1;
+                showMsg("УРОВЕНЬ ПОВЫШЕН! 🎉");
+            }
+            saveDB();
+            showMsg("Перья проданы! Опыт начислен.");
+        } else {
+            showMsg("Нужно минимум 10 перьев.");
+        }
+    }
+
+    function buyBed(type, cost) {
+        if (db.inventory_feathers >= cost) {
+            db.inventory_feathers -= cost;
+            db.bed = type;
+            saveDB();
+            showMsg(`Куплена: ${type} лежанка!`);
+        } else {
+            showMsg(`Не хватает перьев. Нужно ${cost}.`);
+        }
+    }
+
+    function buyFriend() {
+        if (db.friend) showMsg("Гусиха уже есть!");
+        else if (db.inventory_feathers >= 300) {
+            db.inventory_feathers -= 300;
+            db.friend = true;
+            db.stress = Math.max(0, db.stress - 10);
+            saveDB();
+            showMsg("Куплена Гусиха! ❤️");
+        } else showMsg("Нужно 300 перьев.");
+    }
+
+    function buyYogurt() {
+        if (db.inventory_feathers >= 20) {
+            db.inventory_feathers -= 20;
+            db.food = 100;
+            if (db.stress < 30) db.stress = 30;
+            if (db.insomnia < 30) db.insomnia = 30;
+            saveDB();
+            showMsg("🥛 Гусь выпил йогурт! Голод 100%.");
+        } else showMsg("Нужно 20 перьев для йогурта!");
+    }
+
+    // --- ФОНОВЫЙ ЦИКЛ (КАК В PYTHON) ---
+    setInterval(() => {
+        if (!db.has_goose) return;
+        
+        let now = Date.now() / 1000;
+        let needsSave = false;
+
+        // ЕДА
+        if (now - db.last_food_time >= 600) {
+            if (!db.is_sleeping) db.food -= 2;
+            db.last_food_time = now;
+            if (db.food <= 0) {
+                db.has_goose = false;
+                alert("💀 Твой гусь умер от голода (еда упала до 0%).");
+                showScreen('main');
+            }
+            needsSave = true;
+        }
+
+        // ПЕРЬЯ
+        if (db.has_goose && now - db.last_feather_time >= 300) {
+            if (db.feathers < 300) {
+                db.feathers = Math.min(300, db.feathers + 10);
+                if (db.feathers === 300) showMsg("🪶 Опустоши перья! Гусь больше не может их хранить.");
+            }
+            db.last_feather_time = now;
+            needsSave = true;
+        }
+
+        // СТРЕСС И БЕССОННИЦА
+        if (db.has_goose && now - db.last_stress_time >= 600) {
+            if (!db.is_sleeping) {
+                if (db.bed === "Обычная") db.stress += 8;
+                else if (db.bed === "Хорошая") db.stress += 6;
+                else if (db.bed === "Премиум") db.stress += 3;
+                
+                db.insomnia += 1.11;
+            }
+            db.last_stress_time = now;
+            
+            if (db.insomnia >= 100) {
+                db.has_goose = false;
+                alert("💀 Твой гусь погиб от бессонницы.");
+                showScreen('main');
+            } else if (db.stress >= 100) {
+                db.stress = 100;
+                showMsg("😰 Гусь в панике (100% стресс)! Срочно успокой его!");
+            }
+            needsSave = true;
+        }
+
+        if (needsSave) saveDB();
+    }, 1000); // Проверяем каждую секунду
+
+    // Старт
+    showScreen('main');
+
+</script>
+
+</body>
+</html>
